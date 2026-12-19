@@ -26,6 +26,14 @@ $nombre = "$($datos.id)-$($datos.version).paquete"
 
 $temporal = Join-Path ([System.IO.Path]::GetTempPath()) ("rodaje-empaquetar-" + [guid]::NewGuid().ToString('N').Substring(0, 10))
 try {
+    $ids = @{}
+    foreach ($elemento in $datos.items) {
+        $id = [string]$elemento.id
+        if ([string]::IsNullOrWhiteSpace($id)) { throw "Hay un elemento sin id en paquete.json." }
+        if ($ids.ContainsKey($id)) { throw "Id repetido en paquete.json: $id." }
+        $ids[$id] = $true
+    }
+
     New-Item -ItemType Directory -Force -Path $temporal | Out-Null
     $base = $Contenido.TrimEnd('\') + '\'
     foreach ($archivo in Get-ChildItem -LiteralPath $Contenido -Recurse -File) {
