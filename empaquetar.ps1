@@ -31,7 +31,7 @@ try {
         $id = [string]$elemento.id
         if ([string]::IsNullOrWhiteSpace($id)) { throw "Hay un elemento sin id en paquete.json." }
         if ($ids.ContainsKey($id)) { throw "Id repetido en paquete.json: $id." }
-        $ids[$id] = $true
+        $ids[$id] = $elemento
     }
 
     New-Item -ItemType Directory -Force -Path $temporal | Out-Null
@@ -54,6 +54,22 @@ try {
         foreach ($ruta in (@($elemento.file) + @($elemento.files))) {
             if ($ruta -and -not (Test-Path -LiteralPath (Join-Path $temporal $ruta) -PathType Leaf)) {
                 throw "Falta $ruta, que nombra el elemento $($elemento.id)."
+            }
+        }
+
+        if ($elemento.kind -ne 'filter' -or -not $elemento.file) { continue }
+        $archivoFiltro = [System.IO.Path]::GetFullPath((Join-Path $temporal $elemento.file))
+        if (-not $archivoFiltro.StartsWith($temporal + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            throw "El filtro $($elemento.file) está fuera del paquete."
+        }
+        $filtro = [System.IO.File]::ReadAllText($archivoFiltro) | ConvertFrom-Json
+        foreach ($efecto in $filtro.effects) {
+            $referencia = [string]$efecto.options.lut
+            if (-not $referencia.StartsWith('./', [StringComparison]::Ordinal)) { continue }
+            $idLut = $referencia.Substring(2)
+            $lut = $ids[$idLut]
+            if ($lut.kind -ne 'lut' -or $lut.id -cne $idLut) {
+                throw "El filtro $($elemento.file) apunta a una LUT inexistente en paquete.json: $referencia."
             }
         }
     }
